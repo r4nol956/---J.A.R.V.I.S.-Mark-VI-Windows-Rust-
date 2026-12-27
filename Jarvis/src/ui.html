@@ -1,0 +1,2390 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS // ИИ-ПОМОЩНИК</title>
+<style>
+  :root {
+    --bg-space: #030712;
+    --border-neon: rgba(56, 189, 248, 0.45);
+    --border-glow: rgba(14, 165, 233, 0.25);
+    --cyan: #38bdf8;
+    --cyan-glow: rgba(56, 189, 248, 0.4);
+    --cyan-dim: rgba(56, 189, 248, 0.15);
+    --blue-dark: #0f172a;
+    --text-white: #f8fafc;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: radial-gradient(circle at center, #070e24 0%, #030612 70%, #010309 100%);
+    color: var(--text-white);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* Outer Framed Window Container (Figma frame) */
+  .app-frame {
+    position: relative;
+    width: calc(100vw - 32px);
+    height: calc(100vh - 32px);
+    border: 1.5px solid var(--border-neon);
+    border-radius: 14px;
+    box-shadow: 
+      0 0 30px var(--border-glow),
+      inset 0 0 25px rgba(56, 189, 248, 0.04);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  /* TOP BAR */
+  .top-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .assistant-label {
+    font-size: 15px;
+    font-weight: 400;
+    letter-spacing: 0.5px;
+    color: #94a3b8;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .assistant-label .dot {
+    width: 6px;
+    height: 6px;
+    background: var(--cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--cyan);
+    animation: pulseDot 2s infinite ease-in-out;
+  }
+
+  @keyframes pulseDot {
+    0%, 100% { opacity: 0.4; transform: scale(0.9); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+
+  .clock {
+    font-size: 17px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* LEFT SIDEBAR TOOLBAR */
+  .left-dock {
+    position: absolute;
+    top: 50%;
+    left: 28px;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    z-index: 60;
+    pointer-events: auto;
+  }
+
+  .dock-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    color: var(--cyan);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    position: relative;
+    pointer-events: auto;
+  }
+
+  .dock-btn svg {
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.2s;
+  }
+
+  .dock-btn:hover {
+    background: rgba(30, 41, 59, 0.85);
+    border-color: var(--cyan);
+    box-shadow: 0 0 16px var(--cyan-glow);
+    transform: translateX(2px) scale(1.04);
+    color: #ffffff;
+  }
+
+  .dock-btn:active {
+    transform: scale(0.96);
+  }
+
+  .dock-btn.active {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: var(--cyan);
+    color: #ffffff;
+    box-shadow: 0 0 18px var(--cyan-glow);
+  }
+
+  .dock-btn .tooltip {
+    position: absolute;
+    left: 58px;
+    background: #0f172a;
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #f1f5f9;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-6px);
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+
+  .dock-btn:hover .tooltip {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  /* CENTER STAGE */
+  .center-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  /* 3D PARTICLE SPHERE CANVAS (NO HORIZONTAL LINE) */
+  #sphereCanvas {
+    width: 440px;
+    height: 440px;
+    display: block;
+    cursor: grab;
+    pointer-events: auto;
+  }
+
+  #sphereCanvas:active {
+    cursor: grabbing;
+  }
+
+  /* MICROPHONE & TITLE BOTTOM CLUSTER */
+  .bottom-cluster {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: -10px;
+    z-index: 25;
+    pointer-events: auto;
+  }
+
+  .mic-button {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.8);
+    backdrop-filter: blur(12px);
+    border: 1.5px solid var(--cyan);
+    color: var(--cyan);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 0 20px var(--cyan-glow);
+    transition: all 0.25s ease;
+  }
+
+  .mic-button svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .mic-button:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 28px rgba(56, 189, 248, 0.65);
+    background: rgba(30, 41, 59, 0.9);
+  }
+
+  .mic-button.recording {
+    border-color: #38bdf8;
+    box-shadow: 0 0 35px rgba(56, 189, 248, 0.85);
+    animation: micRipple 1.6s infinite ease-out;
+  }
+
+  .mic-button.muted {
+    border-color: rgba(239, 68, 68, 0.75);
+    color: #ef4444;
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+    background: rgba(30, 15, 20, 0.85);
+  }
+
+  .mic-button.muted:hover {
+    border-color: #ef4444;
+    box-shadow: 0 0 28px rgba(239, 68, 68, 0.7);
+  }
+
+  @keyframes micRipple {
+    0% {
+      box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.6), 0 0 20px rgba(56, 189, 248, 0.4);
+    }
+    70% {
+      box-shadow: 0 0 0 16px rgba(56, 189, 248, 0), 0 0 35px rgba(56, 189, 248, 0.8);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(56, 189, 248, 0), 0 0 20px rgba(56, 189, 248, 0.4);
+    }
+  }
+
+  .jarvis-title {
+    margin-top: 14px;
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: 2px;
+    color: #e2e8f0;
+    text-shadow: 0 2px 12px rgba(56, 189, 248, 0.25);
+  }
+
+  .status-subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #64748b;
+    letter-spacing: 0.8px;
+    transition: color 0.3s;
+  }
+
+  .status-subtitle.listening {
+    color: var(--cyan);
+    text-shadow: 0 0 8px var(--cyan-glow);
+  }
+
+  /* SLIDE-OUT DRAWER PANEL (For Commands, Settings, Logs) */
+  .drawer-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(3, 7, 18, 0.65);
+    backdrop-filter: blur(10px);
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    display: none;
+    transition: opacity 0.3s ease;
+  }
+
+  .drawer-overlay.open {
+    opacity: 1;
+    pointer-events: auto;
+    display: block;
+  }
+
+  .drawer-panel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 440px;
+    background: rgba(11, 19, 38, 0.96);
+    border-right: 1.5px solid var(--border-neon);
+    box-shadow: 10px 0 40px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    transform: translateX(-100%);
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: auto;
+    z-index: 51;
+  }
+
+  .drawer-overlay.open .drawer-panel {
+    transform: translateX(0);
+  }
+
+  .drawer-header {
+    height: 64px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.15);
+  }
+
+  .drawer-title {
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    color: var(--text-white);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .drawer-title svg {
+    width: 20px;
+    height: 20px;
+    color: var(--cyan);
+  }
+
+  .drawer-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .drawer-close:hover {
+    color: #fff;
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.1);
+  }
+
+  .drawer-search {
+    padding: 14px 24px;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.1);
+  }
+
+  .search-input {
+    width: 100%;
+    padding: 10px 14px;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(56, 189, 248, 0.2);
+    border-radius: 8px;
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+    transition: border 0.2s;
+  }
+
+  .search-input:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan-dim);
+  }
+
+  .drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .drawer-body::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .drawer-body::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.2);
+    border-radius: 4px;
+  }
+
+  /* CATEGORY CARD */
+  .cat-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cat-header {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--cyan);
+    margin-top: 6px;
+  }
+
+  .cmd-item {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(56, 189, 248, 0.15);
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .cmd-item:hover {
+    background: rgba(30, 41, 59, 0.85);
+    border-color: var(--cyan);
+    transform: translateX(3px);
+  }
+
+  .cmd-phrase {
+    font-size: 13px;
+    color: #f1f5f9;
+    font-weight: 500;
+  }
+
+  .cmd-desc {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+
+  .cmd-run-btn {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.12);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+
+  .cmd-item:hover .cmd-run-btn {
+    background: var(--cyan);
+    color: #030712;
+    box-shadow: 0 0 10px var(--cyan-glow);
+  }
+
+  /* SETTINGS STYLES */
+  .setting-row {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(56, 189, 248, 0.15);
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .setting-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: #e2e8f0;
+  }
+
+  .setting-label span:last-child {
+    color: var(--cyan);
+    font-weight: 600;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(56, 189, 248, 0.2);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--cyan);
+    cursor: pointer;
+    box-shadow: 0 0 8px var(--cyan);
+  }
+
+  /* LOG CONSOLE STYLES */
+  .log-line {
+    font-family: "Consolas", monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #94a3b8;
+    border-left: 2px solid rgba(56, 189, 248, 0.3);
+    padding-left: 10px;
+  }
+
+  .log-line .time {
+    color: #64748b;
+    margin-right: 6px;
+  }
+
+  .log-line.cmd {
+    color: var(--cyan);
+    border-left-color: var(--cyan);
+  }
+
+  /* CLOCK & TIMEZONE STYLES */
+  .clock-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .clock-tz {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--cyan);
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    padding: 2px 7px;
+    border-radius: 6px;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.1);
+    transition: all 0.2s;
+  }
+
+  .clock-wrap:hover .clock-tz {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.22);
+  }
+
+  .setting-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-top: 12px;
+    margin-bottom: 2px;
+    opacity: 0.95;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tz-select, .tz-input {
+    width: 100%;
+    padding: 8px 12px;
+    background: rgba(3, 7, 18, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 8px;
+    color: var(--text-white);
+    font-size: 13px;
+    outline: none;
+    transition: all 0.2s;
+  }
+
+  .tz-select:focus, .tz-input:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+  }
+
+  .tz-select option {
+    background: #091124;
+    color: #f8fafc;
+  }
+
+  .tz-apply-btn {
+    padding: 8px 14px;
+    background: rgba(56, 189, 248, 0.15);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+
+  .tz-apply-btn:hover {
+    background: var(--cyan);
+    color: #030712;
+  }
+
+  /* TOAST NOTIFICATION */
+  .toast {
+    position: absolute;
+    bottom: 24px;
+    background: rgba(15, 23, 42, 0.9);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--cyan);
+    color: #fff;
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    box-shadow: 0 0 20px var(--cyan-glow);
+    opacity: 0;
+    transform: translateY(12px);
+    transition: all 0.3s ease;
+    z-index: 50;
+    pointer-events: none;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* TELEGRAM CUSTOM PATH CONFIG WIDGET */
+  .tg-config-card {
+    margin-top: 8px;
+    padding: 10px 12px;
+    background: rgba(14, 165, 233, 0.07);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tg-config-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--cyan);
+  }
+  .tg-config-badge {
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .tg-input-group {
+    display: flex;
+    gap: 6px;
+  }
+  .tg-input-path {
+    flex: 1;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #f8fafc;
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+    outline: none;
+    font-family: monospace;
+    transition: all 0.2s ease;
+  }
+  .tg-input-path:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+  }
+  .tg-btn-save {
+    background: linear-gradient(135deg, #0284c7, #0369a1);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .tg-btn-save:hover {
+    background: linear-gradient(135deg, #0369a1, #075985);
+  }
+  .tg-btn-secondary {
+    background: rgba(56, 189, 248, 0.12);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .tg-btn-secondary:hover {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: var(--cyan);
+  }
+  .tg-actions-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  /* ===== SYSTEM ANALYSIS HUD (top-right corner) ===== */
+  .sys-panel {
+    position: absolute;
+    top: 58px;
+    right: 22px;
+    width: 268px;
+    padding: 12px 14px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--border-neon);
+    background: linear-gradient(160deg, rgba(8, 20, 45, 0.92), rgba(3, 8, 22, 0.92));
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.18), inset 0 0 18px rgba(56, 189, 248, 0.05);
+    z-index: 45;
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    backdrop-filter: blur(6px);
+  }
+  .sys-panel.show { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+  .sys-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .sys-title { font-size: 11px; font-weight: 700; letter-spacing: 1.6px; color: var(--cyan); text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+  .sys-title .dot { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; animation: pulseDot 1.6s infinite ease-in-out; }
+  .sys-close { background: transparent; border: 1px solid rgba(56,189,248,0.25); color: var(--text-muted); width: 20px; height: 20px; border-radius: 6px; font-size: 11px; cursor: pointer; line-height: 1; }
+  .sys-close:hover { color: #fff; border-color: var(--cyan); }
+  .sys-row { margin: 7px 0; }
+  .sys-label { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-muted); margin-bottom: 3px; }
+  .sys-label b { color: var(--text-white); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sys-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sys-bar { height: 5px; border-radius: 4px; background: rgba(56,189,248,0.12); overflow: hidden; }
+  .sys-bar > i { display: block; height: 100%; width: 0%; border-radius: 4px; background: linear-gradient(90deg, #0ea5e9, #38bdf8); box-shadow: 0 0 8px rgba(56,189,248,0.6); transition: width 0.6s ease, background 0.4s; }
+  .sys-bar > i.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); box-shadow: 0 0 8px rgba(251,191,36,0.6); }
+  .sys-bar > i.crit { background: linear-gradient(90deg, #dc2626, #f87171); box-shadow: 0 0 8px rgba(248,113,113,0.6); }
+  .sys-temps { display: flex; gap: 8px; margin-top: 8px; }
+  .sys-temp { flex: 1; text-align: center; padding: 6px 4px; border-radius: 8px; border: 1px solid rgba(56,189,248,0.18); background: rgba(56,189,248,0.05); }
+  .sys-temp .t { font-size: 17px; font-weight: 600; color: var(--text-white); font-variant-numeric: tabular-nums; }
+  .sys-temp .t.warn { color: #fbbf24; } .sys-temp .t.crit { color: #f87171; }
+  .sys-temp .n { font-size: 9.5px; letter-spacing: 1px; color: var(--text-dim); text-transform: uppercase; margin-top: 1px; }
+  .sys-foot { margin-top: 8px; font-size: 10px; color: var(--text-dim); display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<div class="app-frame">
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="assistant-label">
+      <span class="dot"></span>
+      Jarvis
+    </div>
+    <div class="clock-wrap" onclick="openDrawer('settings')" title="Нажмите для настройки часового пояса">
+      <span class="clock-tz" id="clockTzLabel">МОСКВА</span>
+      <div class="clock" id="liveClock">23:47</div>
+    </div>
+  </div>
+
+  <!-- LEFT DOCK NAVIGATION -->
+  <div class="left-dock" id="leftDock">
+    <!-- Button 1: Commands (>_) -->
+    <div class="dock-btn" id="dockBtnCommands" onclick="openDrawer('commands', event)" title="Команды">
+      <svg viewBox="0 0 24 24">
+        <polyline points="4 17 10 11 4 5"></polyline>
+        <line x1="12" y1="19" x2="20" y2="19"></line>
+      </svg>
+      <span class="tooltip">Команды (>_)</span>
+    </div>
+
+    <!-- Button 2: Settings (Gear) -->
+    <div class="dock-btn" id="dockBtnSettings" onclick="openDrawer('settings', event)" title="Настройки">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span class="tooltip">Настройки</span>
+    </div>
+
+    <!-- Button 3: Menu / Logs (Hamburger) -->
+    <div class="dock-btn" id="dockBtnLogs" onclick="openDrawer('logs', event)" title="Журнал">
+      <svg viewBox="0 0 24 24">
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+      <span class="tooltip">Журнал & Консоль</span>
+    </div>
+  </div>
+
+  <!-- CENTER STAGE (3D SPHERE WITHOUT HORIZONTAL LINE) -->
+  <div class="center-stage">
+    <canvas id="sphereCanvas" width="440" height="440"></canvas>
+
+    <div class="bottom-cluster">
+      <div class="mic-button" id="micBtn" onclick="toggleMic()" title="Включить / Выключить микрофон">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+          <line x1="8" y1="23" x2="16" y2="23"></line>
+        </svg>
+      </div>
+
+      <div class="jarvis-title">Jarvis</div>
+      <div class="status-subtitle" id="statusSubtitle">Всегда к вашим услугам, сэр</div>
+    </div>
+  </div>
+
+  <!-- SLIDE-OUT DRAWER OVERLAY -->
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer(event)">
+    <div class="drawer-panel" onclick="event.stopPropagation()">
+      <div class="drawer-header">
+        <div class="drawer-title" id="drawerTitle">
+          <svg viewBox="0 0 24 24" id="drawerIcon"></svg>
+          <span id="drawerHeading">Команды</span>
+        </div>
+        <button class="drawer-close" onclick="closeDrawer(event)">✕</button>
+      </div>
+
+      <!-- SEARCH FOR COMMANDS -->
+      <div class="drawer-search" id="drawerSearchWrap">
+        <input type="text" class="search-input" id="cmdSearchInput" placeholder="Поиск команды или действия..." oninput="filterCommands()">
+      </div>
+
+      <!-- CONTENT BODY -->
+      <div class="drawer-body" id="drawerBody">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast" id="toast"></div>
+
+  <!-- SYSTEM ANALYSIS HUD -->
+  <div class="sys-panel" id="sysPanel">
+    <div class="sys-head">
+      <div class="sys-title"><span class="dot"></span>Анализ системы</div>
+      <button class="sys-close" onclick="hideSysPanel()" title="Скрыть">✕</button>
+    </div>
+    <div class="sys-row">
+      <div class="sys-label"><span>Оперативка (RAM)</span><b id="sysRamVal">—</b></div>
+      <div class="sys-bar"><i id="sysRamBar"></i></div>
+      <div class="sys-sub" id="sysRamSub">—</div>
+    </div>
+    <div class="sys-row">
+      <div class="sys-label"><span>Процессор (CPU)</span><b id="sysCpuVal">—</b></div>
+      <div class="sys-bar"><i id="sysCpuBar"></i></div>
+      <div class="sys-sub" id="sysCpuName">—</div>
+    </div>
+    <div class="sys-row" id="sysGpuRow">
+      <div class="sys-label"><span>Видеокарта (GPU)</span><b id="sysGpuVal">—</b></div>
+      <div class="sys-bar"><i id="sysGpuBar"></i></div>
+      <div class="sys-sub" id="sysGpuSub">—</div>
+    </div>
+    <div class="sys-row">
+      <div class="sys-label"><span>Диск C:</span><b id="sysDiskVal">—</b></div>
+      <div class="sys-bar"><i id="sysDiskBar"></i></div>
+    </div>
+    <div class="sys-temps">
+      <div class="sys-temp"><div class="t" id="sysCpuTemp">—</div><div class="n">CPU °C</div></div>
+      <div class="sys-temp"><div class="t" id="sysGpuTemp">—</div><div class="n">GPU °C</div></div>
+      <div class="sys-temp"><div class="t" id="sysRamPct">—</div><div class="n">RAM %</div></div>
+    </div>
+    <div class="sys-foot"><span id="sysUptime">Аптайм: —</span><span>LIVE • 1.2с</span></div>
+  </div>
+</div>
+
+<script>
+const SafeStorage = {
+  _data: {},
+  getItem(key) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem(key);
+      }
+    } catch (e) {}
+    return this._data[key] || null;
+  },
+  setItem(key, val) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(key, val);
+      }
+    } catch (e) {}
+    this._data[key] = String(val);
+  }
+};
+
+window.onerror = function(msg, url, lineNo, columnNo, error) {
+  console.error('[JARVIS UI ERROR]', msg, lineNo, error);
+  if (typeof addLog === 'function') {
+    addLog('Ошибка UI: ' + msg + ' (строка ' + lineNo + ')');
+  }
+  return false;
+};
+
+let activeDrawerType = null;
+let toastTimer = null;
+const eventLogs = [
+  { time: '12:00:00', text: 'Ядро Джарвиса инициализировано. Ядро Rust активно.', isCmd: false },
+  { time: '12:00:01', text: 'Графический стек WebView2 запущен успешно.', isCmd: false }
+];
+
+function addLog(text, isCmd = false) {
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+  eventLogs.push({ time, text, isCmd });
+  if (activeDrawerType === 'logs') {
+    renderLogs();
+  }
+}
+
+
+/* ==========================================================
+   TELEGRAM CUSTOM PERSISTENT PATH ENGINE
+   ========================================================== */
+function cleanPath(p) {
+  if (!p) return '';
+  return String(p).trim().replace(/^[\"\']+|[\"\']+$/g, '').trim();
+}
+
+let currentTelegramPath = cleanPath(SafeStorage.getItem('jarvis_telegram_path')) || 'C:\\Users\\Game X\\Desktop\\Telegram.lnk';
+
+window.onTelegramPathLoaded = function(path) {
+  const cleaned = cleanPath(path);
+  if (cleaned) {
+    currentTelegramPath = cleaned;
+    SafeStorage.setItem('jarvis_telegram_path', cleaned);
+    updateAllTelegramInputs(cleaned);
+  }
+};
+
+window.onTelegramPathSaved = function(path) {
+  const cleaned = cleanPath(path);
+  if (cleaned) {
+    currentTelegramPath = cleaned;
+    SafeStorage.setItem('jarvis_telegram_path', cleaned);
+    updateAllTelegramInputs(cleaned);
+    showToast('Путь к Telegram успешно сохранён!');
+    addLog(`Путь Telegram закреплён: ${cleaned}`);
+  }
+};
+
+function updateAllTelegramInputs(path) {
+  const cleaned = cleanPath(path);
+  const el1 = document.getElementById('tgCmdPathInput');
+  if (el1) {
+    el1.value = cleaned;
+  }
+}
+
+function saveTelegramPathFromUi(inputElemId, event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  const input = document.getElementById(inputElemId);
+  if (!input) return;
+  const newPath = cleanPath(input.value);
+  if (!newPath) {
+    showToast('Укажите путь к Telegram');
+    return;
+  }
+  currentTelegramPath = newPath;
+  input.value = newPath;
+  SafeStorage.setItem('jarvis_telegram_path', newPath);
+  sendIpc('save_telegram_path', { path: newPath });
+  const badge1 = document.getElementById('tgCmdBadge');
+  if (badge1) {
+    badge1.textContent = 'Сохранено ✓';
+    badge1.style.color = '#34d399';
+  }
+}
+
+function setDesktopTelegramShortcut(inputElemId, event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  const desktopShortcut = 'C:\\Users\\Game X\\Desktop\\Telegram.lnk';
+  const input = document.getElementById(inputElemId);
+  if (input) input.value = desktopShortcut;
+  saveTelegramPathFromUi(inputElemId, event);
+  showToast('Выбран рабочий ярлык Telegram со стола');
+}
+
+function testLaunchTelegram(event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  runCommand('telegram', 'Джарвис, открой телеграм');
+}
+
+/* ==========================================================
+   SCREENSHOT CUSTOM PERSISTENT PATH ENGINE
+   ========================================================== */
+let currentScreenshotPath = cleanPath(SafeStorage.getItem('jarvis_screenshot_path')) || 'C:\\Users\\Game X\\Desktop\\Скриншоты';
+
+window.onScreenshotPathLoaded = function(path) {
+  const cleaned = cleanPath(path);
+  if (cleaned) {
+    currentScreenshotPath = cleaned;
+    SafeStorage.setItem('jarvis_screenshot_path', cleaned);
+    updateAllScreenshotInputs(cleaned);
+  }
+};
+
+window.onScreenshotPathSaved = function(path) {
+  const cleaned = cleanPath(path);
+  if (cleaned) {
+    currentScreenshotPath = cleaned;
+    SafeStorage.setItem('jarvis_screenshot_path', cleaned);
+    updateAllScreenshotInputs(cleaned);
+    const badge = document.getElementById('screenCmdBadge');
+    if (badge) {
+      badge.textContent = 'Сохранено ✓';
+      badge.style.color = '#34d399';
+    }
+    showToast('Путь для скриншотов сохранён!');
+    addLog(`Папка для скриншотов закреплена: ${cleaned}`);
+  }
+};
+
+window.onScreenshotSaved = function(savedFile) {
+  showToast(`📸 Скриншот сохранён: ${savedFile}`);
+  addLog(`Скриншот сохранён в: ${savedFile}`, true);
+  const subtitle = document.getElementById('statusSubtitle');
+  if (subtitle) {
+    subtitle.textContent = `Скриншот сохранён: ${savedFile}`;
+    setTimeout(() => {
+      subtitle.textContent = isMicListening ? 'Слушаю вас, сэр...' : 'Микрофон отключен';
+    }, 3500);
+  }
+};
+
+function updateAllScreenshotInputs(path) {
+  const cleaned = cleanPath(path);
+  const el = document.getElementById('screenCmdPathInput');
+  if (el) {
+    el.value = cleaned;
+  }
+}
+
+function saveScreenshotPathFromUi(inputElemId, event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  const input = document.getElementById(inputElemId);
+  if (!input) return;
+  const newPath = cleanPath(input.value);
+  if (!newPath) {
+    showToast('Укажите папку или путь для скриншотов');
+    return;
+  }
+  currentScreenshotPath = newPath;
+  input.value = newPath;
+  SafeStorage.setItem('jarvis_screenshot_path', newPath);
+  sendIpc('save_screenshot_path', { path: newPath });
+  const badge = document.getElementById('screenCmdBadge');
+  if (badge) {
+    badge.textContent = 'Сохранено ✓';
+    badge.style.color = '#34d399';
+  }
+}
+
+function browseScreenshotPathFromUi(event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  sendIpc('browse_screenshot_path');
+}
+
+function setDesktopScreenshotPath(inputElemId, event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  const desktopFolder = 'C:\\Users\\Game X\\Desktop\\Скриншоты';
+  const input = document.getElementById(inputElemId);
+  if (input) input.value = desktopFolder;
+  saveScreenshotPathFromUi(inputElemId, event);
+}
+
+function openScreenshotFolderFromUi(event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  sendIpc('open_screenshot_folder');
+}
+
+function testTakeScreenshot(event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  runCommand('screen', 'Джарвис, сделай скриншот');
+}
+
+/* ==========================================================
+   1. REAL-TIME CLOCK & WORLD REGIONAL TIMEZONE ENGINE
+   ========================================================== */
+
+
+// По умолчанию - точное время самого ПК (Windows). Раньше по умолчанию стояла
+// Москва, и после каждого перезапуска часы сбивались на неё.
+let currentTimezone = SafeStorage.getItem('jarvis_tz') || 'local';
+let currentTimezoneName = SafeStorage.getItem('jarvis_tz_name') || 'Время ПК';
+
+// Старые сборки WebView2 знают Киев только как "Europe/Kiev"
+function normalizeTimezone(tz) {
+  if (!tz || tz === 'local') return 'local';
+  const candidates = [tz];
+  if (tz === 'Europe/Kyiv') candidates.push('Europe/Kiev');
+  if (tz === 'Europe/Kiev') candidates.push('Europe/Kyiv');
+  for (const c of candidates) {
+    try {
+      new Intl.DateTimeFormat('ru-RU', { timeZone: c }).format(new Date());
+      return c;
+    } catch (e) {}
+  }
+  return 'local';
+}
+
+function setTimezone(tz, name, skipSave) {
+  currentTimezone = tz || 'local';
+  currentTimezoneName = name || (currentTimezone === 'local' ? 'Время ПК' : currentTimezone);
+  SafeStorage.setItem('jarvis_tz', currentTimezone);
+  SafeStorage.setItem('jarvis_tz_name', currentTimezoneName);
+  if (!skipSave && typeof sendIpc === 'function') {
+    // Сохраняем на диск (jarvis_settings.json), чтобы пояс не сбрасывался после перезапуска
+    sendIpc('save_timezone', { path: currentTimezone, text: currentTimezoneName });
+  }
+  updateClock();
+  if (activeDrawerType === 'settings') {
+    renderSettings();
+  }
+}
+
+function resolveCountryOrCity(input) {
+  const s = input.trim().toLowerCase();
+  if (!s || s === 'локальное' || s === 'пк' || s === 'local' || s.includes('систем') || s.includes('компьютер')) return { tz: 'local', name: 'Время ПК' };
+  
+  if (s.includes('украин') || s.includes('киев') || s.includes('kyiv') || s.includes('kiev') || s.includes('львов') || s.includes('одесс') || s.includes('харьков')) {
+    return { tz: 'Europe/Kyiv', name: 'Украина' };
+  }
+  if (s.includes('росси') || s.includes('москв') || s.includes('рф') || s.includes('russia') || s.includes('moscow') || s.includes('питер') || s.includes('спб')) {
+    return { tz: 'Europe/Moscow', name: 'Россия' };
+  }
+  if (s.includes('екатеринбург') || s.includes('урал')) {
+    return { tz: 'Asia/Yekaterinburg', name: 'Екатеринбург' };
+  }
+  if (s.includes('новосибирск') || s.includes('сибирь')) {
+    return { tz: 'Asia/Novosibirsk', name: 'Новосибирск' };
+  }
+  if (s.includes('владивосток') || s.includes('приморье')) {
+    return { tz: 'Asia/Vladivostok', name: 'Владивосток' };
+  }
+  if (s.includes('сша') || s.includes('америк') || s.includes('usa') || s.includes('нью-йорк') || s.includes('new york')) {
+    return { tz: 'America/New_York', name: 'США' };
+  }
+  if (s.includes('калифорн') || s.includes('лос-анджелес') || s.includes('los angeles') || s.includes('сан-франциско')) {
+    return { tz: 'America/Los_Angeles', name: 'Калифорния' };
+  }
+  if (s.includes('чикаго') || s.includes('chicago')) {
+    return { tz: 'America/Chicago', name: 'Чикаго' };
+  }
+  if (s.includes('лондон') || s.includes('великобритан') || s.includes('англия') || s.includes('london') || s.includes('uk')) {
+    return { tz: 'Europe/London', name: 'Лондон' };
+  }
+  if (s.includes('герман') || s.includes('берлин') || s.includes('berlin') || s.includes('germany') || s.includes('мюнхен')) {
+    return { tz: 'Europe/Berlin', name: 'Германия' };
+  }
+  if (s.includes('франци') || s.includes('париж') || s.includes('paris') || s.includes('france')) {
+    return { tz: 'Europe/Paris', name: 'Франция' };
+  }
+  if (s.includes('италия') || s.includes('рим') || s.includes('rome') || s.includes('italy')) {
+    return { tz: 'Europe/Rome', name: 'Италия' };
+  }
+  if (s.includes('испания') || s.includes('мадрид') || s.includes('барселона') || s.includes('spain')) {
+    return { tz: 'Europe/Madrid', name: 'Испания' };
+  }
+  if (s.includes('польш') || s.includes('варшав') || s.includes('poland') || s.includes('warsaw') || s.includes('краков')) {
+    return { tz: 'Europe/Warsaw', name: 'Польша' };
+  }
+  if (s.includes('казах') || s.includes('астан') || s.includes('алмат') || s.includes('kazakhstan')) {
+    return { tz: 'Asia/Almaty', name: 'Казахстан' };
+  }
+  if (s.includes('беларус') || s.includes('минск') || s.includes('minsk')) {
+    return { tz: 'Europe/Minsk', name: 'Беларусь' };
+  }
+  if (s.includes('турци') || s.includes('стамбул') || s.includes('turkey') || s.includes('istanbul') || s.includes('анкара')) {
+    return { tz: 'Europe/Istanbul', name: 'Турция' };
+  }
+  if (s.includes('дубай') || s.includes('оаэ') || s.includes('dubai') || s.includes('uae')) {
+    return { tz: 'Asia/Dubai', name: 'ОАЭ' };
+  }
+  if (s.includes('япон') || s.includes('токио') || s.includes('japan') || s.includes('tokyo')) {
+    return { tz: 'Asia/Tokyo', name: 'Япония' };
+  }
+  if (s.includes('китай') || s.includes('пекин') || s.includes('china') || s.includes('beijing') || s.includes('шанхай')) {
+    return { tz: 'Asia/Shanghai', name: 'Китай' };
+  }
+  if (s.includes('грузи') || s.includes('тбилиси') || s.includes('georgia') || s.includes('tbilisi')) {
+    return { tz: 'Asia/Tbilisi', name: 'Грузия' };
+  }
+  if (s.includes('армени') || s.includes('ереван') || s.includes('yerevan')) {
+    return { tz: 'Asia/Yerevan', name: 'Армения' };
+  }
+  if (s.includes('азербайдж') || s.includes('баку') || s.includes('baku')) {
+    return { tz: 'Asia/Baku', name: 'Азербайджан' };
+  }
+  if (s.includes('узбек') || s.includes('ташкент')) {
+    return { tz: 'Asia/Tashkent', name: 'Узбекистан' };
+  }
+  if (s.includes('израиль') || s.includes('иерусалим') || s.includes('тель-авив') || s.includes('israel')) {
+    return { tz: 'Asia/Jerusalem', name: 'Израиль' };
+  }
+  if (s.includes('канад') || s.includes('торонто') || s.includes('canada')) {
+    return { tz: 'America/Toronto', name: 'Канада' };
+  }
+
+  // Direct IANA check
+  try {
+    new Intl.DateTimeFormat('ru-RU', { timeZone: input }).format(new Date());
+    return { tz: input, name: input };
+  } catch (e) {
+    return null;
+  }
+}
+
+// Возвращает {h, m} для выбранного пояса. Часы считаются вручную через formatToParts
+// с hourCycle 'h23', чтобы около полуночи не было "24:05" вместо "00:05".
+function getZonedTime(now) {
+  const tz = normalizeTimezone(currentTimezone);
+  if (tz !== 'local') {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: tz,
+        hour: 'numeric',
+        minute: 'numeric',
+        hourCycle: 'h23'
+      }).formatToParts(now);
+      let h = parseInt((parts.find(p => p.type === 'hour') || {}).value, 10);
+      const m = parseInt((parts.find(p => p.type === 'minute') || {}).value, 10);
+      if (!isNaN(h) && !isNaN(m)) {
+        if (h === 24) h = 0;
+        return { h, m };
+      }
+    } catch (e) {}
+  }
+  return { h: now.getHours(), m: now.getMinutes() };
+}
+
+function getCurrentTimeString() {
+  const t = getZonedTime(new Date());
+  return `${String(t.h).padStart(2, '0')}:${String(t.m).padStart(2, '0')}`;
+}
+
+window.onTimezoneLoaded = function(tz, name) {
+  if (tz) {
+    // Пояс, сохранённый на диске, - главный
+    setTimezone(tz, name, true);
+  } else {
+    // На диске ещё ничего нет - сохраняем то, что выбрано сейчас
+    setTimezone(currentTimezone, currentTimezoneName, false);
+  }
+};
+
+function updateClock() {
+  const timeStr = getCurrentTimeString();
+  const clockEl = document.getElementById('liveClock');
+  if (clockEl) clockEl.textContent = timeStr;
+  const tzLabel = document.getElementById('clockTzLabel');
+  if (tzLabel) tzLabel.textContent = currentTimezoneName;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* ==========================================================
+   2. 3D PARTICLE HOLOGRAPHIC SPHERE (NO HORIZONTAL LINE)
+   ========================================================== */
+const canvas = document.getElementById('sphereCanvas');
+const ctx = canvas.getContext('2d');
+const numParticles = 1400;
+const sphereRadius = 140;
+const particles = [];
+
+// Generate points on sphere using Fibonacci spiral (uniform distribution)
+const goldenRatio = (1 + Math.sqrt(5)) / 2;
+for (let i = 0; i < numParticles; i++) {
+  const theta = 2 * Math.PI * i / goldenRatio;
+  const phi = Math.acos(1 - 2 * (i + 0.5) / numParticles);
+  const x = Math.cos(theta) * Math.sin(phi);
+  const y = Math.sin(theta) * Math.sin(phi);
+  const z = Math.cos(phi);
+  
+  // Random subtle brightness and size variation
+  const baseSize = 0.9 + Math.random() * 1.3;
+  const pulseSpeed = 1.5 + Math.random() * 2.5;
+  const phase = Math.random() * Math.PI * 2;
+  
+  particles.push({ x, y, z, baseSize, pulseSpeed, phase });
+}
+
+let rotX = 0.2;
+let rotY = 0;
+let rotZ = 0;
+let autoSpeedY = 0.007;
+let autoSpeedX = 0.002;
+let isDragging = false;
+let lastMouseX = 0;
+let lastMouseY = 0;
+let audioPulse = 0; // modulated when speaking or mic active
+
+// Canvas drag rotation
+canvas.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+});
+window.addEventListener('mouseup', () => { isDragging = false; });
+window.addEventListener('mousemove', (e) => {
+  if (isDragging) {
+    const dx = e.clientX - lastMouseX;
+    const dy = e.clientY - lastMouseY;
+    rotY += dx * 0.008;
+    rotX += dy * 0.008;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  }
+});
+
+function renderSphere(time) {
+  if (!canvas || !ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  if (!isDragging) {
+    rotY += autoSpeedY;
+    rotX += autoSpeedX;
+  }
+  
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const fov = 380;
+  
+  // Safe audio reactivity decay
+  if (typeof audioPulse !== 'number' || !isFinite(audioPulse) || isNaN(audioPulse)) {
+    audioPulse = 0;
+  }
+  audioPulse *= 0.94;
+  if (audioPulse < 0.001) audioPulse = 0;
+  const currentRadius = sphereRadius * (1 + audioPulse * 0.12);
+  
+  const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+  
+  const t = (typeof time === 'number' && isFinite(time)) ? time : performance.now();
+  
+  // Sort particles by depth for correct blending
+  const projected = [];
+  
+  for (let i = 0; i < numParticles; i++) {
+    const p = particles[i];
+    
+    // Rotate Y
+    let x1 = p.x * cosY + p.z * sinY;
+    let y1 = p.y;
+    let z1 = -p.x * sinY + p.z * cosY;
+    
+    // Rotate X
+    let x2 = x1;
+    let y2 = y1 * cosX - z1 * sinX;
+    let z2 = y1 * sinX + z1 * cosX;
+    
+    // Particle pulse
+    const twinkle = 0.7 + 0.3 * Math.sin(t * 0.002 * p.pulseSpeed + p.phase);
+    
+    // 3D perspective projection
+    const denom = fov + z2 * currentRadius + 150;
+    const scale = denom > 1 ? fov / denom : 1;
+    const px = cx + x2 * currentRadius * scale;
+    const py = cy + y2 * currentRadius * scale;
+    const size = p.baseSize * scale * twinkle * (1 + audioPulse * 0.4);
+    
+    projected.push({
+      px, py, z: z2, scale, size
+    });
+  }
+  
+  projected.sort((a, b) => a.z - b.z);
+  
+  // Render particles
+  for (let i = 0; i < projected.length; i++) {
+    const pt = projected[i];
+    const depthNorm = Math.max(0, Math.min(1, (pt.z + 1) / 2)); // 0 (far) to 1 (near)
+    
+    // Color mapping: deeper points darker blue, near points electric cyan/white
+    let alpha = 0.2 + depthNorm * 0.75;
+    if (audioPulse > 0.05) alpha = Math.min(1, alpha + audioPulse * 0.3);
+    
+    const safeSize = Math.max(0.6, Math.min(20, (typeof pt.size === 'number' && isFinite(pt.size)) ? pt.size : 1.0));
+    const safePx = (typeof pt.px === 'number' && isFinite(pt.px)) ? pt.px : cx;
+    const safePy = (typeof pt.py === 'number' && isFinite(pt.py)) ? pt.py : cy;
+
+    ctx.beginPath();
+    ctx.arc(safePx, safePy, safeSize, 0, Math.PI * 2);
+    
+    if (depthNorm > 0.8) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${alpha})`;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 6;
+    } else if (depthNorm > 0.4) {
+      ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.fillStyle = `rgba(14, 116, 144, ${alpha * 0.8})`;
+      ctx.shadowBlur = 0;
+    }
+    ctx.fill();
+  }
+  
+  // NOTE: Horizontal line removed per user instruction!
+  
+  requestAnimationFrame(renderSphere);
+}
+requestAnimationFrame(renderSphere);
+
+/* ==========================================================
+   NATIVE RUST AUDIO ENGINE HOOKS
+   ========================================================== */
+window.onMicEnergy = function(energy) {
+  if (typeof energy === 'number' && isFinite(energy) && !isNaN(energy)) {
+    if (isMicActive) {
+      const val = Math.min(2.5, Math.max(0, energy * 18.0));
+      audioPulse = Math.max(audioPulse || 0, val);
+    }
+  }
+};
+
+window.onVoiceHeard = function(text) {
+  addLog(`Голос: "${text}"`, true);
+  showToast(`Слышу: "${text}"`);
+  triggerAudioRipple();
+  const subtitle = document.getElementById('statusSubtitle');
+  subtitle.textContent = `«${text}»`;
+  subtitle.classList.add('listening');
+  setTimeout(() => {
+    if (isMicActive) {
+      subtitle.textContent = 'Слушаю вас, сэр...';
+    }
+  }, 2800);
+};
+
+/* ==========================================================
+   3. IPC BRIDGE TO RUST ENGINE
+   ========================================================== */
+function sendIpc(action, data = {}) {
+  const payload = JSON.stringify({ action, ...data });
+  if (window.ipc) {
+    window.ipc.postMessage(payload);
+  } else {
+    console.log('[IPC STUB]', payload);
+  }
+}
+
+// Initial handshake
+window.addEventListener('DOMContentLoaded', () => {
+  const bCommands = document.getElementById('dockBtnCommands');
+  if (bCommands) bCommands.onclick = (e) => openDrawer('commands', e);
+  const bSettings = document.getElementById('dockBtnSettings');
+  if (bSettings) bSettings.onclick = (e) => openDrawer('settings', e);
+  const bLogs = document.getElementById('dockBtnLogs');
+  if (bLogs) bLogs.onclick = (e) => openDrawer('logs', e);
+
+  setTimeout(() => {
+    sendIpc('init');
+    triggerAudioRipple();
+    addLog('Система Джарвиса инициализирована. Ядро Rust активно.');
+    initMicrophone();
+  }, 400);
+});
+
+function triggerAudioRipple() {
+  audioPulse = 1.0;
+}
+
+/* ==========================================================
+   4. REAL-TIME MICROPHONE & CONTINUOUS VOICE RECOGNITION
+   ========================================================== */
+let isMicActive = true;
+let audioCtx = null;
+let micStream = null;
+let analyser = null;
+let recognition = null;
+let isRecognizing = false;
+
+async function initMicrophone() {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ 
+      audio: { 
+        echoCancellation: true, 
+        noiseSuppression: true, 
+        autoGainControl: true 
+      }, 
+      video: false 
+    });
+    
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const source = audioCtx.createMediaStreamSource(micStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    source.connect(analyser);
+
+    const freqData = new Uint8Array(analyser.frequencyBinCount);
+    
+    // Live Voice Visualizer -> Modulates the 3D Fibonacci Sphere!
+    function monitorMicLevel() {
+      if (analyser && isMicActive) {
+        analyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        for (let i = 0; i < freqData.length; i++) {
+          sum += freqData[i];
+        }
+        const avg = sum / freqData.length;
+        if (avg > 14) {
+          // Voice energy detected! Reactively expand 3D sphere particles
+          audioPulse = Math.min(2.5, Math.max(audioPulse, (avg - 14) / 18.0));
+        }
+      }
+      requestAnimationFrame(monitorMicLevel);
+    }
+    monitorMicLevel();
+
+    addLog('Микрофон: физический аудиопоток подключен успешно');
+    setupSpeechRecognition();
+  } catch (err) {
+    console.warn('Microphone stream error:', err);
+    addLog('Микрофон: ' + err.message);
+    setupSpeechRecognition(); // still attempt speech recognition
+  }
+}
+
+let recognitionMutedUntil = 0;
+window.muteRecognitionFor = function(ms) {
+  recognitionMutedUntil = Date.now() + (Number(ms) || 1500);
+};
+function isRecognitionMuted() {
+  return Date.now() < recognitionMutedUntil;
+}
+
+window.showVoiceTime = function() {
+  updateClock();
+  const timeStr = getCurrentTimeString();
+  showToast(`Точное время (${currentTimezoneName}): ${timeStr}`);
+  addLog(`Запрос времени: ${timeStr} [${currentTimezoneName}]`, true);
+  const subtitle = document.getElementById('statusSubtitle');
+  if (subtitle) {
+    subtitle.textContent = `Точное время: ${timeStr} (${currentTimezoneName})`;
+    setTimeout(() => {
+      subtitle.textContent = isMicListening ? 'Слушаю вас, сэр...' : 'Микрофон отключен';
+    }, 2800);
+  }
+};
+
+function setupSpeechRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    addLog('Web Speech API не поддерживается текущим окружением.');
+    return;
+  }
+
+  try {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'ru-RU';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 5;
+
+    recognition.onstart = () => {
+      isRecognizing = true;
+      const subtitle = document.getElementById('statusSubtitle');
+      if (isMicListening) {
+        subtitle.textContent = 'Слушаю вас, сэр...';
+        subtitle.classList.add('listening');
+        const micBtn = document.getElementById('micBtn');
+        micBtn.classList.add('recording');
+      }
+    };
+
+    let lastSentQueryTime = 0;
+    let lastSentQueryText = '';
+    let lastInstantPauseTime = 0;
+    let pendingFinalParts = [];
+    let pendingAltBuckets = [];
+    let speechWaitTimer = null;
+
+    function isInstantPauseOrPlayPhrase(text) {
+      const t = (text || '').toLowerCase().replace(/ё/g, 'е').trim();
+      if (!t) return null;
+      // Если во фразе есть союз "и" / "потом" / "затем" — это цепочка команд, ждём всю цепочку
+      if (/\b(и|потом|затем|после|дальше|еще)\b/.test(t)) return null;
+      if (
+        t === 'пауза' ||
+        t === 'джарвис пауза' ||
+        t.includes('на паузу') ||
+        t.includes('поставь паузу') ||
+        t.includes('останови видео') ||
+        t.includes('стоп видео') ||
+        t.includes('останови ролик') ||
+        t.includes('приостанови')
+      ) {
+        return 'media_pause';
+      }
+      if (
+        t === 'продолжить' ||
+        t === 'продолжай' ||
+        t === 'джарвис продолжить' ||
+        t === 'джарвис продолжай' ||
+        t.includes('сними с паузы') ||
+        t.includes('сними паузу') ||
+        t.includes('убери паузу')
+      ) {
+        return 'media_play';
+      }
+      return null;
+    }
+
+    // Мгновенная громкость с числом ("уменьши громкость на 50") - срабатывает ещё во время распознавания
+    function isInstantVolumePhrase(text) {
+      const t = (text || '').toLowerCase().replace(/ё/g, 'е');
+      if (/увеличил|уменьшил/.test(t)) return null; // эхо ответа самого Джарвиса
+      const p = ' ' + t.replace(/[^a-zа-я0-9 ]/g, ' ') + ' ';
+      const n70 = /\s70\b|семьдесят|семидесят/.test(p);
+      const n50 = /\s50\b|пятьдесят|пятидесят|полтинник|половин/.test(p);
+      if (!n70 && !n50) return null;
+      const volWord = /громк|грамк|звук/.test(t);
+      const down = /уменьш|убав|тише|приглуш|пониз|пониж/.test(t) || (volWord && /сбав|сниз|опуст|минус|меньше|ниже/.test(t));
+      const up = !down && (/увелич|прибав|громче|повыс|повыш/.test(t) || (volWord && /добав|подним|подыми|плюс|больше|выше/.test(t)));
+      if (!down && !up) return null;
+      return (up ? 'vol_up_' : 'vol_down_') + (n70 ? '70' : '50');
+    }
+
+    function flushPendingVoiceQuery() {
+      speechWaitTimer = null;
+      if (isRecognitionMuted() || pendingFinalParts.length === 0) {
+        pendingFinalParts = [];
+        pendingAltBuckets = [];
+        return;
+      }
+      const query = pendingFinalParts.join(' ').trim();
+      const combinedAlts = [query];
+      const maxAlts = 5;
+      for (let a = 0; a < maxAlts; a++) {
+        const variant = pendingAltBuckets.map(b => b[a] || b[0] || '').join(' ').trim();
+        if (variant && !combinedAlts.includes(variant)) {
+          combinedAlts.push(variant);
+        }
+      }
+      pendingFinalParts = [];
+      pendingAltBuckets = [];
+
+      if (query) {
+        const now = Date.now();
+        if (query !== lastSentQueryText || (now - lastSentQueryTime > 2000)) {
+          lastSentQueryTime = now;
+          lastSentQueryText = query;
+          if (isMicListening) {
+            addLog(`Распознано: "${query}"`, true);
+          }
+          sendIpc('voice_query', { text: query, alts: combinedAlts });
+        }
+      }
+    }
+
+    recognition.onresult = (event) => {
+      if (isRecognitionMuted()) {
+        pendingFinalParts = [];
+        pendingAltBuckets = [];
+        if (speechWaitTimer) { clearTimeout(speechWaitTimer); speechWaitTimer = null; }
+        return;
+      }
+
+      let interim = '';
+
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        if (event.results[i].isFinal) {
+          const primary = (event.results[i][0].transcript || '').trim();
+          if (primary) {
+            pendingFinalParts.push(primary);
+            const altsForSegment = [];
+            for (let j = 0; j < event.results[i].length; j++) {
+              const t = (event.results[i][j].transcript || '').trim();
+              if (t && !altsForSegment.includes(t)) altsForSegment.push(t);
+            }
+            pendingAltBuckets.push(altsForSegment);
+          }
+        } else {
+          interim += event.results[i][0].transcript;
+        }
+      }
+
+      const accumulated = pendingFinalParts.join(' ');
+      const heardText = [accumulated, interim.trim()].filter(Boolean).join(' ').trim();
+      if (heardText && isMicListening) {
+        const subtitle = document.getElementById('statusSubtitle');
+        if (subtitle) subtitle.textContent = `«${heardText}»`;
+        triggerAudioRipple();
+
+        // МГНОВЕННОЕ срабатывание для команды "Пауза" / "Поставь видео на паузу" / "Продолжить"
+        // ещё на этапе распознавания речи (даже без ожидания таймера тишины!)
+        const instantCmd = isInstantPauseOrPlayPhrase(heardText) || isInstantVolumePhrase(heardText);
+        if (instantCmd && (Date.now() - lastInstantPauseTime > 1400)) {
+          lastInstantPauseTime = Date.now();
+          lastSentQueryTime = Date.now();
+          lastSentQueryText = heardText;
+          pendingFinalParts = [];
+          pendingAltBuckets = [];
+          if (speechWaitTimer) { clearTimeout(speechWaitTimer); speechWaitTimer = null; }
+          addLog(`Мгновенная команда: "${heardText}"`, true);
+          sendIpc('exec', { cmd: instantCmd });
+          return;
+        }
+      }
+
+      // Быстрый отклик после окончания фразы (и для 1 команды, и для цепочки из 3-4 команд)
+      if (speechWaitTimer) {
+        clearTimeout(speechWaitTimer);
+        speechWaitTimer = null;
+      }
+      if (pendingFinalParts.length > 0) {
+        const delayMs = interim.trim().length > 0 ? 650 : 220;
+        speechWaitTimer = setTimeout(flushPendingVoiceQuery, delayMs);
+      }
+    };
+
+    recognition.onerror = (e) => {
+      console.warn('Speech recognition error:', e.error);
+      if (e.error === 'no-speech') return;
+      if (e.error === 'not-allowed') {
+        addLog('Доступ к микрофону отклонен системой.');
+      }
+    };
+
+    recognition.onend = () => {
+      isRecognizing = false;
+      // Auto-restart continuous listening loop
+      if (isMicActive) {
+        setTimeout(() => {
+          try {
+            if (isMicActive && !isRecognizing) recognition.start();
+          } catch(e) {}
+        }, 300);
+      }
+    };
+
+    recognition.start();
+  } catch(e) {
+    console.warn('SpeechRecognition initialization error:', e);
+  }
+}
+
+let isMicListening = true;
+
+function setMicListeningState(enabled, notifyRust = true) {
+  isMicListening = enabled;
+  isMicActive = true; // Always keep the underlying recognition listening so wake phrase works!
+  const btn = document.getElementById('micBtn');
+  const subtitle = document.getElementById('statusSubtitle');
+  
+  if (enabled) {
+    if (btn) {
+      btn.classList.add('recording');
+      btn.classList.remove('muted');
+      btn.title = "Микрофон включен (нажмите, чтобы выключить)";
+    }
+    if (subtitle) {
+      subtitle.textContent = 'Слушаю вас, сэр...';
+      subtitle.classList.add('listening');
+    }
+    showToast('Микрофон включен');
+    addLog('Голосовой модуль: АКТИВЕН (слушаю команды)', true);
+    triggerAudioRipple();
+    if (notifyRust) {
+      sendIpc('exec', { cmd: 'mic_on' });
+    }
+  } else {
+    if (btn) {
+      btn.classList.remove('recording');
+      btn.classList.add('muted');
+      btn.title = "Микрофон выключен (скажите «Джарвис, включи микрофон» или нажмите)";
+    }
+    if (subtitle) {
+      subtitle.textContent = 'Микрофон отключен. Скажите «Джарвис, включи микрофон»';
+      subtitle.classList.remove('listening');
+    }
+    showToast('Микрофон отключен');
+    addLog('Голосовой модуль: ВЫКЛЮЧЕН (ожидание фразы «Джарвис, включи микрофон»)', true);
+    if (notifyRust) {
+      sendIpc('exec', { cmd: 'mic_off' });
+    }
+  }
+  
+  try {
+    if (recognition && !isRecognizing) recognition.start();
+  } catch(e) {}
+}
+
+window.setMicListeningState = setMicListeningState;
+
+function toggleMic() {
+  setMicListeningState(!isMicListening, true);
+}
+
+/* ==========================================================
+   5. COMPLETE 29 JARVIS COMMANDS DATABASE
+   ========================================================== */
+const ALL_COMMANDS = [
+  // СИСТЕМНЫЕ
+  { cat: "Системные", key: "time", title: "Точное время", phrase: "Джарвис, сколько времени", desc: "Показать точное время выбранной страны или города" },
+  { cat: "Системные", key: "sysinfo", title: "Анализ системы", phrase: "Джарвис, анализ системы", desc: "Панель в углу: загрузка CPU, оперативка (RAM), видеокарта, температура, диск" },
+  { cat: "Системные", key: "sysinfo_hide", title: "Скрыть анализ системы", phrase: "Джарвис, скрой анализ", desc: "Убрать панель мониторинга системы" },
+  { cat: "Системные", key: "desktop", title: "Рабочий стол", phrase: "Джарвис, покажи рабочий стол", desc: "Свернуть все окна и показать рабочий стол" },
+  { cat: "Системные", key: "explorer", title: "Проводник", phrase: "Джарвис, открой проводник", desc: "Открыть проводник Windows (Мой компьютер)" },
+  { cat: "Системные", key: "taskmgr", title: "Диспетчер задач", phrase: "Джарвис, открой диспетчер задач", desc: "Запустить диспетчер задач Windows" },
+  { cat: "Системные", key: "recycle", title: "Очистить корзину", phrase: "Джарвис, очисти корзину", desc: "Полная очистка корзины Windows" },
+  { cat: "Системные", key: "screen", title: "Скриншот экрана", phrase: "Джарвис, сделай скриншот", desc: "Сохранить снимок экрана" },
+  
+  // УПРАВЛЕНИЕ ОКНАМИ
+  { cat: "Управление окнами", key: "close_win", title: "Закрыть окно", phrase: "Джарвис, закрой окно", desc: "Безопасно закрыть текущее активное рабочее окно (WM_CLOSE)" },
+  { cat: "Управление окнами", key: "desktop", title: "Свернуть все окна", phrase: "Джарвис, сверни все окна", desc: "Свернуть все окна на экране, кроме JARVIS" },
+  { cat: "Управление окнами", key: "close_all_wins", title: "Закрыть все окна", phrase: "Джарвис, закрой все окна", desc: "Закрыть все открытые приложения и рабочие окна (кроме JARVIS)" },
+  { cat: "Управление окнами", key: "close_tab", title: "Закрыть вкладку", phrase: "Джарвис, закрой вкладку", desc: "Закрыть вкладку в браузере (Ctrl+W)" },
+  { cat: "Управление окнами", key: "close_all_tabs", title: "Закрыть все вкладки", phrase: "Джарвис, закрой все вкладки", desc: "Закрыть вкладки браузера (Ctrl+F4)" },
+
+  // ВИДЕО
+  { cat: "Видео", key: "media_pause", title: "Пауза", phrase: "Джарвис, пауза", desc: "Поставить видео/музыку на паузу на любом сайте (YouTube, VK, Twitch, онлайн-кинотеатры) и в плеерах" },
+  { cat: "Видео", key: "media_play", title: "Продолжить", phrase: "Джарвис, продолжить", desc: "Снять видео/музыку с паузы на любом сайте и в плеерах" },
+  { cat: "Видео", key: "yt_last", title: "Открой видео", phrase: "Джарвис, открой видео", desc: "Открыть последнее видео с YouTube с того же места, где остановился" },
+  { cat: "Видео", key: "fullscreen_on", title: "На весь экран", phrase: "Джарвис, на весь экран", desc: "Открыть видео на весь экран на любом сайте: Джарвис сам находит плеер на странице" },
+
+  // СЕТЬ И ПРИЛОЖЕНИЯ
+  { cat: "Сеть и приложения", key: "google", title: "Google (Гугл)", phrase: "Джарвис, открой гугл", desc: "Открыть исключительно Google (Google Chrome)" },
+  { cat: "Сеть и приложения", key: "youtube", title: "YouTube", phrase: "Джарвис, открой ютуб", desc: "Перейти на главную страницу YouTube" },
+  { cat: "Сеть и приложения", key: "music", title: "YouTube Music", phrase: "Джарвис, включи музыку", desc: "Запустить YouTube Music в браузере" },
+  { cat: "Сеть и приложения", key: "telegram", title: "Telegram", phrase: "Джарвис, открой телеграм", desc: "Запуск мессенджера Telegram" },
+  { cat: "Сеть и приложения", key: "calc", title: "Калькулятор", phrase: "Джарвис, открой калькулятор", desc: "Открыть системный калькулятор" },
+  { cat: "Сеть и приложения", key: "notepad", title: "Блокнот", phrase: "Джарвис, открой блокнот", desc: "Запустить Блокнот (Notepad)" },
+  { cat: "Сеть и приложения", key: "app_program", title: "Меню программ", phrase: "Джарвис, программы", desc: "Открыть список установленных приложений" },
+
+  // ГРОМКОСТЬ И ЗВУК
+  { cat: "Громкость и звук", key: "mic_off", title: "Выключить микрофон", phrase: "Джарвис, выключи микрофон", desc: "Приостановить распознавание команд" },
+  { cat: "Громкость и звук", key: "mic_on", title: "Включить микрофон", phrase: "Джарвис, включи микрофон", desc: "Возобновить голосовое управление" },
+  { cat: "Громкость и звук", key: "vol_up", title: "Прибавить звук", phrase: "Джарвис, прибавь громкость", desc: "Увеличить системную громкость на 8%" },
+  { cat: "Громкость и звук", key: "vol_down", title: "Убавить звук", phrase: "Джарвис, убавь громкость", desc: "Уменьшить системную громкость на 8%" },
+  { cat: "Громкость и звук", key: "vol_up_50", title: "Громче на 50%", phrase: "Джарвис, увеличь громкость на 50%", desc: "Прибавить системную громкость на 50%" },
+  { cat: "Громкость и звук", key: "vol_down_50", title: "Тише на 50%", phrase: "Джарвис, уменьши громкость на 50%", desc: "Убавить системную громкость на 50%" },
+  { cat: "Громкость и звук", key: "vol_up_70", title: "Громче на 70%", phrase: "Джарвис, увеличь громкость на 70%", desc: "Прибавить системную громкость на 70%" },
+  { cat: "Громкость и звук", key: "vol_down_70", title: "Тише на 70%", phrase: "Джарвис, уменьши громкость на 70%", desc: "Убавить системную громкость на 70%" },
+  { cat: "Громкость и звук", key: "vol_mute", title: "Выключить звук", phrase: "Джарвис, выключи звук", desc: "Отключить звук (Mute)" },
+  { cat: "Громкость и звук", key: "vol_unmute", title: "Включить звук", phrase: "Джарвис, включи звук", desc: "Возобновить воспроизведение звука" },
+
+  // ПИТАНИЕ ПК
+  { cat: "Питание ПК", key: "lock", title: "Заблокировать ПК", phrase: "Джарвис, заблокируй экран", desc: "Блокировка учетной записи (Win+L)" },
+  { cat: "Питание ПК", key: "sleep", title: "Спящий режим", phrase: "Джарвис, спящий режим", desc: "Перевести компьютер в сон" },
+  { cat: "Питание ПК", key: "reboot", title: "Перезагрузка", phrase: "Джарвис, перезагрузи ПК", desc: "Безопасная перезагрузка системы" },
+  { cat: "Питание ПК", key: "shutdown", title: "Выключение", phrase: "Джарвис, выключи компьютер", desc: "Корректное завершение работы ПК" }
+];
+
+/* ==========================================================
+   SYSTEM ANALYSIS HUD LOGIC
+   ========================================================== */
+let sysPanelTimer = null;
+let sysFirstReport = false;
+
+function requestSysInfo() { sendIpc('get_sysinfo'); }
+
+window.showSysPanel = function() {
+  const p = document.getElementById('sysPanel');
+  if (!p) return;
+  const wasShown = p.classList.contains('show');
+  p.classList.add('show');
+  if (!wasShown) {
+    sysFirstReport = true;
+    addLog('Анализ системы: мониторинг запущен', true);
+  }
+  requestSysInfo();
+  if (!sysPanelTimer) sysPanelTimer = setInterval(requestSysInfo, 2000);
+};
+
+window.hideSysPanel = function() {
+  const p = document.getElementById('sysPanel');
+  if (p) p.classList.remove('show');
+  if (sysPanelTimer) { clearInterval(sysPanelTimer); sysPanelTimer = null; }
+  sendIpc('stop_sysinfo');
+};
+
+function sysSetBar(id, pct) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const v = Math.max(0, Math.min(100, Number(pct) || 0));
+  el.style.width = v + '%';
+  el.classList.toggle('warn', v >= 70 && v < 90);
+  el.classList.toggle('crit', v >= 90);
+}
+function sysSetTemp(id, t) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (t === null || t === undefined || isNaN(t)) { el.textContent = '—'; el.className = 't'; return; }
+  el.textContent = Math.round(t) + '°C';
+  el.className = 't' + (t >= 85 ? ' crit' : t >= 70 ? ' warn' : '');
+}
+function sysTxt(id, s) { const el = document.getElementById(id); if (el) el.textContent = s; }
+
+window.onSysInfo = function(d) {
+  if (!d) return;
+  window.lastSysData = d;
+  const panel = document.getElementById('sysPanel');
+
+  sysTxt('sysCpuVal', `${(d.cpu_load ?? 0).toFixed(0)}%`);
+  sysSetBar('sysCpuBar', d.cpu_load);
+  sysTxt('sysCpuName', d.cpu_name || '—');
+
+  sysTxt('sysRamVal', `${d.ram_used_gb} / ${d.ram_total_gb} ГБ (${d.ram_load}%)`);
+  sysSetBar('sysRamBar', d.ram_load);
+  sysTxt('sysRamSub', `Свободно: ${d.ram_free_gb} ГБ • Всего: ${d.ram_total_gb} ГБ`);
+
+  const ramPctEl = document.getElementById('sysRamPct');
+  if (ramPctEl) {
+    ramPctEl.textContent = `${d.ram_load ?? 0}%`;
+    ramPctEl.className = 't' + (d.ram_load >= 90 ? ' crit' : d.ram_load >= 75 ? ' warn' : '');
+  }
+
+  const gRow = document.getElementById('sysGpuRow');
+  if (d.gpu) {
+    if (gRow) gRow.style.display = '';
+    sysTxt('sysGpuVal', `${(d.gpu.load ?? 0).toFixed(0)}% • ${Math.round(d.gpu.temp ?? 0)}°C`);
+    sysSetBar('sysGpuBar', d.gpu.load);
+    const vu = d.gpu.vram_used_mb, vt = d.gpu.vram_total_mb;
+    sysTxt('sysGpuSub', `${d.gpu.name} • VRAM ${vu != null ? (vu/1024).toFixed(1) : '?'} / ${vt != null ? (vt/1024).toFixed(1) : '?'} ГБ`);
+    sysSetTemp('sysGpuTemp', d.gpu.temp);
+  } else {
+    if (gRow) gRow.style.display = 'none';
+    sysSetTemp('sysGpuTemp', null);
+  }
+
+  const used = Math.max(0, (d.disk_total_gb || 0) - (d.disk_free_gb || 0));
+  sysTxt('sysDiskVal', `своб. ${d.disk_free_gb} из ${d.disk_total_gb} ГБ`);
+  sysSetBar('sysDiskBar', d.disk_total_gb ? (used / d.disk_total_gb) * 100 : 0);
+
+  if (d.cpu_temp != null) sysSetTemp('sysCpuTemp', d.cpu_temp);
+
+  const s = d.uptime_sec || 0;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  sysTxt('sysUptime', `Аптайм: ${Math.floor(h / 24) > 0 ? Math.floor(h / 24) + 'д ' : ''}${h % 24}ч ${m}м`);
+
+  if (sysFirstReport && panel && panel.classList.contains('show')) {
+    sysFirstReport = false;
+    const gpuPart = d.gpu ? ` • GPU ${Math.round(d.gpu.temp ?? 0)}°C` : '';
+    const cpuTPart = d.cpu_temp != null ? ` • CPU ${Math.round(d.cpu_temp)}°C` : '';
+    const summary = `RAM ${d.ram_used_gb}/${d.ram_total_gb} ГБ (${d.ram_load}%)${cpuTPart}${gpuPart}`;
+    addLog('Анализ системы: ' + summary, true);
+    const subtitle = document.getElementById('statusSubtitle');
+    if (subtitle) {
+      subtitle.textContent = summary;
+      setTimeout(() => { subtitle.textContent = isMicListening ? 'Слушаю вас, сэр...' : 'Микрофон отключен'; }, 4500);
+    }
+  }
+};
+
+/* ==========================================================
+   6. COMMAND EXECUTION
+   ========================================================== */
+function runCommand(key, phrase) {
+  triggerAudioRipple();
+  if (key === 'sysinfo') {
+    const overlay = document.getElementById('drawerOverlay');
+    if (overlay && overlay.classList.contains('open')) closeDrawer();
+    window.showSysPanel();
+    if (window.lastSysData) window.onSysInfo(window.lastSysData);
+    sendIpc('exec', { cmd: 'sysinfo' });
+    showToast('Анализ системы активен');
+    return;
+  }
+  if (key === 'sysinfo_hide') {
+    window.hideSysPanel();
+    sendIpc('exec', { cmd: 'sysinfo_hide' });
+    showToast('Анализ системы скрыт');
+    return;
+  }
+  if (key === 'time') {
+    updateClock();
+    const timeStr = getCurrentTimeString();
+    showToast(`Точное время (${currentTimezoneName}): ${timeStr}`);
+    addLog(`Запрос времени: ${timeStr} [${currentTimezoneName}]`, true);
+    const subtitle = document.getElementById('statusSubtitle');
+    subtitle.textContent = `Точное время: ${timeStr} (${currentTimezoneName})`;
+    sendIpc('exec', { cmd: 'time' });
+    setTimeout(() => {
+      subtitle.textContent = isMicListening ? 'Слушаю вас, сэр...' : 'Микрофон отключен';
+    }, 2800);
+    return;
+  }
+  if (key === 'mic_off') {
+    setMicListeningState(false, true);
+    return;
+  }
+  if (key === 'mic_on') {
+    setMicListeningState(true, true);
+    return;
+  }
+  sendIpc('exec', { cmd: key });
+  showToast(`Выполняется: ${phrase}`);
+  addLog(`Команда: "${phrase}" [${key}]`, true);
+  
+  const subtitle = document.getElementById('statusSubtitle');
+  subtitle.textContent = `Выполняю: ${phrase}...`;
+  setTimeout(() => {
+    subtitle.textContent = isMicActive ? 'Слушаю вас, сэр...' : 'Всегда к вашим услугам, сэр';
+  }, 2500);
+}
+
+/* ==========================================================
+   7. DRAWER LOGIC (COMMANDS, SETTINGS, LOGS)
+   ========================================================== */
+function openDrawer(type, e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  const overlay = document.getElementById('drawerOverlay');
+  if (!overlay) return;
+
+  // Toggle close if clicking same drawer
+  if (activeDrawerType === type && overlay.classList.contains('open')) {
+    closeDrawer();
+    return;
+  }
+  
+  activeDrawerType = type;
+  
+  // Highlight active button
+  const btns = document.querySelectorAll('.dock-btn');
+  btns.forEach(b => b.classList.remove('active'));
+  if (type === 'commands' && btns[0]) btns[0].classList.add('active');
+  if (type === 'settings' && btns[1]) btns[1].classList.add('active');
+  if (type === 'logs' && btns[2]) btns[2].classList.add('active');
+
+  overlay.style.display = 'block';
+  // Force layout reflow so transition smoothly applies
+  void overlay.offsetWidth;
+  overlay.classList.add('open');
+
+  const heading = document.getElementById('drawerHeading');
+  const searchWrap = document.getElementById('drawerSearchWrap');
+  
+  if (type === 'commands') {
+    if (heading) heading.textContent = 'Команды Джарвиса';
+    if (searchWrap) searchWrap.style.display = 'block';
+    renderCommandsList();
+    sendIpc('get_telegram_path');
+    const tgIn = document.getElementById('tgCmdPathInput');
+    if (tgIn && currentTelegramPath) {
+      tgIn.value = currentTelegramPath;
+    }
+    const scIn = document.getElementById('screenCmdPathInput');
+    if (scIn && currentScreenshotPath) {
+      scIn.value = currentScreenshotPath;
+    }
+    const searchInput = document.getElementById('cmdSearchInput');
+    if (searchInput) {
+      searchInput.value = '';
+      setTimeout(() => searchInput.focus(), 120);
+    }
+  } else if (type === 'settings') {
+    if (heading) heading.textContent = 'Настройки ассистента';
+    if (searchWrap) searchWrap.style.display = 'none';
+    renderSettings();
+  } else if (type === 'logs') {
+    if (heading) heading.textContent = 'Журнал активности & Консоль';
+    if (searchWrap) searchWrap.style.display = 'none';
+    renderLogs();
+  }
+}
+
+function closeDrawer(e) {
+  if (e && e.target !== document.getElementById('drawerOverlay') && !e.target.classList.contains('drawer-close')) {
+    return;
+  }
+  const overlay = document.getElementById('drawerOverlay');
+  if (!overlay) return;
+  overlay.classList.remove('open');
+  document.querySelectorAll('.dock-btn').forEach(b => b.classList.remove('active'));
+  activeDrawerType = null;
+  setTimeout(() => {
+    if (!overlay.classList.contains('open')) {
+      overlay.style.display = 'none';
+    }
+  }, 350);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeDrawer();
+  }
+});
+
+function renderCommandsList(filterText = '') {
+  const body = document.getElementById('drawerBody');
+  body.innerHTML = '';
+  
+  const query = filterText.toLowerCase().trim();
+  const groups = {};
+  
+  ALL_COMMANDS.forEach(cmd => {
+    if (query && !cmd.phrase.toLowerCase().includes(query) && !cmd.title.toLowerCase().includes(query) && !cmd.desc.toLowerCase().includes(query)) {
+      return;
+    }
+    if (!groups[cmd.cat]) groups[cmd.cat] = [];
+    groups[cmd.cat].push(cmd);
+  });
+  
+  const cats = Object.keys(groups);
+  if (cats.length === 0) {
+    body.innerHTML = `<div style="color:#64748b; font-size:13px; text-align:center; padding:30px;">Ничего не найдено</div>`;
+    return;
+  }
+  
+  cats.forEach(cat => {
+    const groupDiv = document.createElement('div');
+    groupDiv.className = 'cat-group';
+    
+    const catHead = document.createElement('div');
+    catHead.className = 'cat-header';
+    catHead.textContent = cat;
+    groupDiv.appendChild(catHead);
+    
+    groups[cat].forEach(cmd => {
+      const item = document.createElement('div');
+      item.className = 'cmd-item';
+      if (cmd.key === 'telegram') {
+        item.style.flexDirection = 'column';
+        item.style.alignItems = 'stretch';
+        item.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+            <div>
+              <div class="cmd-phrase">${cmd.phrase}</div>
+              <div class="cmd-desc">${cmd.desc}</div>
+            </div>
+            <div class="cmd-run-btn" onclick="runCommand('${cmd.key}', '${cmd.phrase}')">Пуск</div>
+          </div>
+          <div class="tg-config-card" onclick="event.stopPropagation()">
+            <div class="tg-config-header">
+              <span>⚙️ Настройка пути к Telegram (только для этой команды):</span>
+              <span id="tgCmdBadge" class="tg-config-badge">Постоянный путь</span>
+            </div>
+            <div class="tg-input-group">
+              <input type="text" id="tgCmdPathInput" class="tg-input-path" value="${(currentTelegramPath || '').replace(/"/g, '&quot;')}" placeholder="Укажите путь к Telegram.exe или ярлыку...">
+              <button class="tg-btn-save" onclick="saveTelegramPathFromUi('tgCmdPathInput', event)">💾 Сохранить</button>
+            </div>
+            <div class="tg-actions-row">
+              <button class="tg-btn-secondary" onclick="setDesktopTelegramShortcut('tgCmdPathInput', event)">🖥️ Рабочий ярлык со стола</button>
+              <button class="tg-btn-secondary" onclick="testLaunchTelegram(event)">▶ Проверить запуск</button>
+            </div>
+          </div>
+        `;
+        const inEl = item.querySelector('#tgCmdPathInput');
+        if (inEl && currentTelegramPath) inEl.value = currentTelegramPath;
+      } else if (cmd.key === 'screen') {
+        item.style.flexDirection = 'column';
+        item.style.alignItems = 'stretch';
+        item.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+            <div>
+              <div class="cmd-phrase">${cmd.phrase}</div>
+              <div class="cmd-desc">${cmd.desc}</div>
+            </div>
+            <div class="cmd-run-btn" onclick="runCommand('${cmd.key}', '${cmd.phrase}')">Пуск</div>
+          </div>
+          <div class="tg-config-card" onclick="event.stopPropagation()">
+            <div class="tg-config-header">
+              <span>📸 Куда сохранять скриншоты (папка или путь к .png):</span>
+              <span id="screenCmdBadge" class="tg-config-badge">Постоянный путь</span>
+            </div>
+            <div class="tg-input-group">
+              <input type="text" id="screenCmdPathInput" class="tg-input-path" value="${(currentScreenshotPath || '').replace(/"/g, '&quot;')}" placeholder="Укажите папку для скриншотов (напр. D:\\Скриншоты)...">
+              <button class="tg-btn-save" onclick="saveScreenshotPathFromUi('screenCmdPathInput', event)">💾 Сохранить</button>
+            </div>
+            <div class="tg-actions-row">
+              <button class="tg-btn-secondary" onclick="browseScreenshotPathFromUi(event)">📂 Выбрать папку...</button>
+              <button class="tg-btn-secondary" onclick="setDesktopScreenshotPath('screenCmdPathInput', event)">🖥️ На Рабочий стол</button>
+              <button class="tg-btn-secondary" onclick="openScreenshotFolderFromUi(event)">📁 Открыть папку</button>
+              <button class="tg-btn-secondary" onclick="testTakeScreenshot(event)">▶ Проверить скриншот</button>
+            </div>
+          </div>
+        `;
+        const scEl = item.querySelector('#screenCmdPathInput');
+        if (scEl && currentScreenshotPath) scEl.value = currentScreenshotPath;
+      } else {
+        item.onclick = () => runCommand(cmd.key, cmd.phrase);
+        item.innerHTML = `
+          <div>
+            <div class="cmd-phrase">${cmd.phrase}</div>
+            <div class="cmd-desc">${cmd.desc}</div>
+          </div>
+          <div class="cmd-run-btn">Пуск</div>
+        `;
+      }
+      groupDiv.appendChild(item);
+    });
+    
+    body.appendChild(groupDiv);
+  });
+}
+
+function filterCommands() {
+  const query = document.getElementById('cmdSearchInput').value;
+  renderCommandsList(query);
+}
+
+function renderSettings() {
+  const body = document.getElementById('drawerBody');
+  body.innerHTML = `
+    <div class="setting-section-title">⏱️ ТОЧНОЕ РЕГИОНАЛЬНОЕ ВРЕМЯ</div>
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>Активный регион</span>
+        <span style="color:var(--cyan); font-weight:600;">${currentTimezoneName}</span>
+      </div>
+      <div style="font-size:11px; color:#64748b; margin-bottom:4px;">
+        Выберите любую страну или город для отображения точного синхронизированного времени
+      </div>
+      
+      <select id="tzPresetSelect" class="tz-select" onchange="onTzSelectChange(this.value)">
+        <option value="Europe/Kyiv|Украина" ${currentTimezone==='Europe/Kyiv'?'selected':''}>🇺🇦 Украина (Киев, UTC+2 / UTC+3)</option>
+        <option value="Europe/Moscow|Россия" ${currentTimezone==='Europe/Moscow'?'selected':''}>🇷🇺 Россия (Москва, UTC+3)</option>
+        <option value="Asia/Yekaterinburg|Екатеринбург" ${currentTimezone==='Asia/Yekaterinburg'?'selected':''}>🇷🇺 Россия (Екатеринбург, UTC+5)</option>
+        <option value="Asia/Novosibirsk|Новосибирск" ${currentTimezone==='Asia/Novosibirsk'?'selected':''}>🇷🇺 Россия (Новосибирск, UTC+7)</option>
+        <option value="Asia/Vladivostok|Владивосток" ${currentTimezone==='Asia/Vladivostok'?'selected':''}>🇷🇺 Россия (Владивосток, UTC+10)</option>
+        <option value="America/New_York|США (Нью-Йорк)" ${currentTimezone==='America/New_York'?'selected':''}>🇺🇸 США (Нью-Йорк, Восточное время)</option>
+        <option value="America/Los_Angeles|США (Калифорния)" ${currentTimezone==='America/Los_Angeles'?'selected':''}>🇺🇸 США (Лос-Анджелес, Тихоокеанское время)</option>
+        <option value="America/Chicago|США (Чикаго)" ${currentTimezone==='America/Chicago'?'selected':''}>🇺🇸 США (Чикаго, Центральное время)</option>
+        <option value="Europe/London|Лондон" ${currentTimezone==='Europe/London'?'selected':''}>🇬🇧 Великобритания (Лондон, GMT/BST)</option>
+        <option value="Europe/Berlin|Германия" ${currentTimezone==='Europe/Berlin'?'selected':''}>🇩🇪 Германия (Берлин, CET)</option>
+        <option value="Europe/Paris|Франция" ${currentTimezone==='Europe/Paris'?'selected':''}>🇫🇷 Франция (Париж, CET)</option>
+        <option value="Europe/Warsaw|Польша" ${currentTimezone==='Europe/Warsaw'?'selected':''}>🇵🇱 Польша (Варшава, CET)</option>
+        <option value="Asia/Almaty|Казахстан" ${currentTimezone==='Asia/Almaty'?'selected':''}>🇰🇿 Казахстан (Астана / Алматы, UTC+5)</option>
+        <option value="Europe/Minsk|Беларусь" ${currentTimezone==='Europe/Minsk'?'selected':''}>🇧🇾 Беларусь (Минск, UTC+3)</option>
+        <option value="Europe/Istanbul|Турция" ${currentTimezone==='Europe/Istanbul'?'selected':''}>🇹🇷 Турция (Стамбул, UTC+3)</option>
+        <option value="Asia/Dubai|ОАЭ (Дубай)" ${currentTimezone==='Asia/Dubai'?'selected':''}>🇦🇪 ОАЭ (Дубай, UTC+4)</option>
+        <option value="Asia/Tokyo|Япония" ${currentTimezone==='Asia/Tokyo'?'selected':''}>🇯🇵 Япония (Токио, JST)</option>
+        <option value="Asia/Shanghai|Китай" ${currentTimezone==='Asia/Shanghai'?'selected':''}>🇨🇳 Китай (Пекин, CST)</option>
+        <option value="Asia/Tbilisi|Грузия" ${currentTimezone==='Asia/Tbilisi'?'selected':''}>🇬🇪 Грузия (Тбилиси, UTC+4)</option>
+        <option value="Asia/Yerevan|Армения" ${currentTimezone==='Asia/Yerevan'?'selected':''}>🇦🇲 Армения (Ереван, UTC+4)</option>
+        <option value="Asia/Baku|Азербайджан" ${currentTimezone==='Asia/Baku'?'selected':''}>🇦🇿 Азербайджан (Баку, UTC+4)</option>
+        <option value="Asia/Tashkent|Узбекистан" ${currentTimezone==='Asia/Tashkent'?'selected':''}>🇺🇿 Узбекистан (Ташкент, UTC+5)</option>
+        <option value="Asia/Jerusalem|Израиль" ${currentTimezone==='Asia/Jerusalem'?'selected':''}>🇮🇱 Израиль (Иерусалим, IST)</option>
+        <option value="local|Время ПК" ${currentTimezone==='local'?'selected':''}>🌐 Локальное время ПК (Windows)</option>
+        <option value="custom|custom">🔍 Ввести любую другую страну или город...</option>
+      </select>
+
+      <div id="customTzBox" style="display:none; margin-top:8px;">
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="customTzInput" class="tz-input" placeholder="Введите страну или город (напр: Украина, Россия, США, Рим, Канада...)" onkeydown="if(event.key==='Enter')applyCustomTz()">
+          <button class="tz-apply-btn" onclick="applyCustomTz()">Сохранить</button>
+        </div>
+        <div id="customTzStatus" style="font-size:11px; margin-top:4px; color:#38bdf8;"></div>
+      </div>
+    </div>
+
+    <div class="setting-section-title">🎙️ ГОЛОСОВОЙ МОДУЛЬ И АУДИО</div>
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>Чувствительность микрофона</span>
+        <span id="sensVal">85%</span>
+      </div>
+      <input type="range" min="10" max="100" value="85" oninput="document.getElementById('sensVal').textContent=this.value+'%'">
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>Скорость речи ассистента</span>
+        <span id="rateVal">1.0x</span>
+      </div>
+      <input type="range" min="5" max="20" value="10" oninput="document.getElementById('rateVal').textContent=(this.value/10).toFixed(1)+'x'">
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>Громкость голосовых ответов</span>
+        <span id="volVal">90%</span>
+      </div>
+      <input type="range" min="0" max="100" value="90" oninput="document.getElementById('volVal').textContent=this.value+'%'">
+    </div>
+
+    <div class="setting-row" style="cursor:pointer;" onclick="runCommand('voice_jarvis', 'Смена голоса на Джарвис')">
+      <div class="setting-label">
+        <span>Основной голос</span>
+        <span style="color:var(--cyan);">Джарвис (Пол Беттани)</span>
+      </div>
+      <div style="font-size:11px; color:#64748b;">Оригинальная озвучка из фильма Iron Man</div>
+    </div>
+  `;
+}
+
+function onTzSelectChange(val) {
+  if (val.startsWith('custom')) {
+    const box = document.getElementById('customTzBox');
+    if (box) box.style.display = 'block';
+    const input = document.getElementById('customTzInput');
+    if (input) input.focus();
+    return;
+  }
+  const [tz, name] = val.split('|');
+  setTimezone(tz, name);
+  showToast(`Часовой пояс: ${name}`);
+  addLog(`Установлен часовой пояс: ${name} [${tz}]`);
+}
+
+function applyCustomTz() {
+  const input = document.getElementById('customTzInput');
+  const status = document.getElementById('customTzStatus');
+  if (!input || !input.value.trim()) return;
+  const resolved = resolveCountryOrCity(input.value.trim());
+  if (resolved) {
+    setTimezone(resolved.tz, resolved.name);
+    showToast(`Точное время: ${resolved.name}`);
+    addLog(`Установлен регион: ${resolved.name} [${resolved.tz}]`);
+    if (status) {
+      status.style.color = '#38bdf8';
+      status.textContent = `✓ Успешно установлено точное время: ${resolved.name}`;
+    }
+  } else {
+    if (status) {
+      status.style.color = '#ef4444';
+      status.textContent = 'Город или страна не распознаны. Попробуйте напр: "Россия", "Украина", "США", "Лондон", "Токио"...';
+    }
+  }
+}
+
+function renderLogs() {
+  const body = document.getElementById('drawerBody');
+  body.innerHTML = '';
+  eventLogs.slice().reverse().forEach(log => {
+    const line = document.createElement('div');
+    line.className = `log-line ${log.isCmd ? 'cmd' : ''}`;
+    line.innerHTML = `<span class="time">[${log.time}]</span> ${log.text}`;
+    body.appendChild(line);
+  });
+}
+
+/* ==========================================================
+   8. TOAST NOTIFICATION
+   ========================================================== */
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 2200);
+}
+</script>
+</body>
+</html>
